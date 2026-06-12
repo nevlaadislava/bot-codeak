@@ -1,11 +1,11 @@
 // const { fsync } = require('fs');
+require('dotenv').config();
+
 const fs = require('fs');
 const TelegramApi = require('node-telegram-bot-api');
 const { keyboard } = require('telegraf/markup');
 
-const token = '8736040050:AAElCIrQPsye2pyy6VIdRUswACmQNwsElDY';
-
-const bot = new TelegramApi(token, {
+const bot = new TelegramApi(process.env.TOKEN, {
     polling:{
         interval: 300,
         autoStart: true
