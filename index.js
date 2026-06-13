@@ -1,13 +1,14 @@
-// const { fsync } = require('fs');
-require('dotenv').config();
-
+const dotenv = require('dotenv').config();
 const fs = require('fs');
 const TelegramApi = require('node-telegram-bot-api');
+const puppeteer = require('puppeteer');
+// const axios = require('axios');
+// const cheerio = require('cheerio');
 const { keyboard } = require('telegraf/markup');
 
 const bot = new TelegramApi(process.env.TOKEN, {
     polling:{
-        interval: 300,
+        interval: 200,
         autoStart: true
     }
 });
@@ -41,11 +42,11 @@ const start = () => {
             });
         }
 
-        if (text === '/menu'){
+        else if (text === '/menu'){
             return bot.sendMessage(chatId, 'Выберите вариант, который вас интересует', {
                 reply_markup: {
                     keyboard: [
-                        ['Мероприятия', 'Курсы'],
+                        ['Новости', 'Курсы'],
                         ['Контакты'],
                         ['Закрыть меню']
                     ],
@@ -54,7 +55,7 @@ const start = () => {
             })
         }
 
-        if (text === 'Контакты') {
+        else if (text === 'Контакты') {
             return bot.sendMessage(chatId, 'Выберите нужный контакт',{
                 reply_markup: {
                     keyboard: [
@@ -67,11 +68,11 @@ const start = () => {
             })
         }
 
-        if (text === 'CEO - Корнюшин Андрей' || text === 'CTO - Ферштадт Кирилл' || text === 'Тишунин Кирилл' || text === 'Лутцев Данила' || text === 'Кулаго Савелий') {
+        else if (text === 'CEO - Корнюшин Андрей' || text === 'CTO - Ферштадт Кирилл' || text === 'Тишунин Кирилл' || text === 'Лутцев Данила' || text === 'Кулаго Савелий') {
             return contacts(chatId, text);
         }
 
-        if (text === 'Курсы') {
+        else if (text === 'Курсы') {
             return bot.sendMessage(chatId, 'Выберите раздел, который вас интересует, и изучайте материалы в удобном формате.',{
                 reply_markup: {
                 inline_keyboard: [
@@ -83,7 +84,16 @@ const start = () => {
             })
         }
 
-        if (text === 'Вернуться в главное меню') {
+        else if (text === 'Новости') {
+            const msgWait = await bot.sendMessage(chatId, 'Подождите пару секунд...');
+            setTimeout(async () => {
+                await bot.deleteMessage(chatId, msgWait.message_id);
+            }, 4000)
+
+            parse(chatId);
+        }
+
+        else if (text === 'Вернуться в главное меню') {
             return bot.sendMessage(chatId, 'Выберите вариант, который вас интересует', {
                 reply_markup: {
                     keyboard: [
@@ -96,7 +106,7 @@ const start = () => {
             })
         }
 
-        if (text === 'Закрыть меню') {
+        else if (text === 'Закрыть меню') {
             return bot.sendMessage(chatId, 'Меню закрыто', {
                 reply_markup: {
                     remove_keyboard: true 
@@ -104,8 +114,83 @@ const start = () => {
             })
         }
 
-        return bot.sendMessage(chatId, 'Я тебя не понимаю, попробуй еще раз!')
+        else {
+            return bot.sendMessage(chatId, 'Я тебя не понимаю, попробуй еще раз!')
+        }
     })
+}
+
+// (async () => {
+//     const browser = await puppeteer.launch({headless: false})
+//     const page = await browser.newPage()
+//     await page.goto('https://codeak.ru/news')
+//     await page.screenshot({path: 'img.png'})
+
+//     await broewser.close()
+// })()
+
+async function parse(chatId) {
+    const browser = await puppeteer.launch({headless: false});
+    const page = await browser.newPage()
+    await page.setViewport({
+        width: 1920,
+        height: 1080
+    });
+    await page.goto('https://codeak.ru/login');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    await page.type('#loginoremail', process.env.EMAIL);
+    await page.type('#password', process.env.PASSWORD);
+    await page.click('button[type=submit]');
+    await page.locator('text=Открыть новости').click();
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    const news = await page.evaluate(() => {
+        let data = [];
+        let elements = document.querySelectorAll('[data-news-id]');
+        
+        for (let el of elements){
+            let title = '';
+            let text = '';
+            let links = [];
+            let images = [];
+
+            let headers = el.querySelectorAll('h1, h2');
+            for (let h of headers){
+                title += h.innerText + '\n'
+            }
+
+            let paragraphs = el.querySelectorAll('p');
+            for (let p of paragraphs){
+                text += p.innerText + '\n\n'
+            }
+
+            let allLinks = el.querySelectorAll('a');
+            for (let a of allLinks){
+                links.push(a.getAttribute('href'));
+            }
+
+            title = title.trim();
+            text = text.trim();
+
+            data.push({title, text, links, images});
+        }
+
+        return data.slice(1,4);
+    });
+
+    for (let i in news){
+        await bot.sendMessage(chatId,`<b>${news[i].title}</b>\n\n${news[i].text}`, {
+            parse_mode:'HTML',
+            reply_markup: {
+            inline_keyboard: [
+                [{text: `Переходи по ссылке для подробностей`, url:`${news[i].links}`, "icon_custom_emoji_id":"5289722755871162900"}]
+            ]
+        }
+        })
+    }
+
+    await browser.close()
+    return news;
 }
 
 const contacts = (chatId, person) => {
