@@ -32,7 +32,7 @@ const start = () => {
         const chatId = msg.chat.id;
         const name = msg.chat.first_name;
         
-        const photo = fs.createReadStream('C:/Users/Honor/Documents/codeak_bot/logo/codeak_logo.jpg');
+        const photo = fs.createReadStream('./logo/codeak_logo.jpg');
 
         if (text === '/start'){
             const user = await User.findOne({
